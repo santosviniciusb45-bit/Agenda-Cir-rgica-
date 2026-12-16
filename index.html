@@ -129,6 +129,7 @@ body.readonly .field input { background: var(--surface2); }
 <div class="user-bar" id="userBar" style="display:none">
   <span id="userEmail"></span><span class="role" id="userRole"></span>
   <span class="spacer"></span>
+  <a id="btnPerguntas" href="painel.html" style="display:none;font-family:var(--mono);font-size:11px;border:1px solid var(--border2);border-radius:var(--r-sm);padding:3px 8px;color:var(--text2);text-decoration:none">💬 Perguntas</a>
   <button id="btnAccess" style="display:none">Acessos da equipe</button>
   <button id="btnSignOut">Sair</button>
 </div>
@@ -156,7 +157,7 @@ body.readonly .field input { background: var(--surface2); }
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -174,6 +175,7 @@ const auth = getAuth(app);
 const OWNER_EMAIL = 'santosviniciusb45@gmail.com';
 let isOwner = false;
 let deferredRemote = null;
+let unsubPerg = null;
 
 function esc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function isEditing() { const a = document.activeElement; return !!(a && a.tagName === 'INPUT' && document.getElementById('main').contains(a)); }
@@ -521,6 +523,7 @@ document.getElementById('btnSignOut').addEventListener('click', () => signOut(au
 onAuthStateChanged(auth, (user) => {
   if (!user) {
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    if (unsubPerg) { unsubPerg(); unsubPerg = null; }
     DAYS.forEach(d => weekData[d] = []);
     document.getElementById('main').innerHTML = '';
     document.getElementById('userBar').style.display = 'none';
@@ -536,6 +539,16 @@ onAuthStateChanged(auth, (user) => {
   document.getElementById('userEmail').textContent = user.email;
   document.getElementById('userRole').textContent = isOwner ? 'edição' : 'somente consulta';
   document.getElementById('btnAccess').style.display = isOwner ? 'inline-block' : 'none';
+  const bp = document.getElementById('btnPerguntas');
+  bp.style.display = isOwner ? 'inline-block' : 'none';
+  if (unsubPerg) { unsubPerg(); unsubPerg = null; }
+  if (isOwner) {
+    unsubPerg = onSnapshot(query(collection(db, 'perguntas'), where('status', '==', 'nova')), (snap) => {
+      const n = snap.size;
+      bp.textContent = n ? `💬 Perguntas (${n} nova${n > 1 ? 's' : ''})` : '💬 Perguntas';
+      bp.style.background = n ? '#FFF3D6' : 'none'; bp.style.borderColor = n ? '#E3A33B' : '';
+    }, () => {});
+  }
   listenToWeek(currentMonday);
 });
 

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de perguntas — Dr. Vinicius Bravo</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --navy:#0B1A30; --accent:#E3A33B; --bg:#F4F5F7; --line:#E3E6EA; --muted:#6B7280; --danger:#B42318; --ok:#1E7B4C; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:Inter, system-ui, sans-serif; background:var(--bg); color:#111; min-height:100vh; padding-bottom:60px; }
+header { background:var(--navy); color:#fff; padding:14px 18px; position:sticky; top:0; z-index:10; }
+.hi { max-width:760px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.hi .t { font-family:Poppins, sans-serif; font-weight:700; font-size:16px; }
+.hi .s { font-size:11.5px; color:rgba(255,255,255,.6); }
+.hi a, .hi button { color:#fff; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); border-radius:8px; padding:6px 10px; font:500 12px Inter, sans-serif; text-decoration:none; cursor:pointer; }
+main { max-width:760px; margin:0 auto; padding:14px 16px; }
+.tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+.tabs button { border:1px solid var(--line); background:#fff; border-radius:20px; padding:6px 14px; font:500 13px Inter, sans-serif; cursor:pointer; }
+.tabs button.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+.q { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+.q.nova { border-left:4px solid var(--accent); }
+.q .meta { font-size:11.5px; color:var(--muted); margin-bottom:6px; display:flex; gap:8px; flex-wrap:wrap; }
+.q .txt { font-size:15px; line-height:1.5; white-space:pre-wrap; word-break:break-word; }
+.q .acts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.q .acts button { border-radius:8px; padding:7px 12px; font:500 12.5px Inter, sans-serif; cursor:pointer; border:1px solid var(--line); background:#fff; }
+.q .acts .pri { background:var(--navy); color:#fff; border-color:var(--navy); }
+.empty { text-align:center; color:var(--muted); padding:40px 10px; font-size:14px; }
+.auth { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:24px; z-index:50; }
+.auth.hidden { display:none; }
+.auth .c { background:#fff; border:1px solid var(--line); border-radius:14px; padding:26px 22px; max-width:360px; width:100%; text-align:center; }
+.auth h1 { font-family:Poppins, sans-serif; font-size:19px; color:var(--navy); margin-bottom:6px; }
+.auth p { font-size:13px; color:var(--muted); margin-bottom:16px; line-height:1.5; }
+.auth button { width:100%; background:var(--navy); color:#fff; border:none; border-radius:10px; padding:12px; font:600 14px Inter, sans-serif; cursor:pointer; }
+.err { color:var(--danger); font-size:12.5px; margin-top:10px; }
+.modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; z-index:40; overflow:auto; padding:18px; }
+.modal.on { display:block; }
+.mb { background:#fff; border-radius:16px; max-width:900px; margin:0 auto; padding:16px; display:grid; grid-template-columns:1fr 300px; gap:16px; }
+@media (max-width:760px) { .mb { grid-template-columns:1fr; } }
+.mb label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
+.mb input, .mb textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:10px; font:14px/1.45 Inter, sans-serif; }
+.mb textarea { min-height:90px; resize:vertical; }
+.mb .help { font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.4; }
+.mb canvas { width:100%; border-radius:12px; border:1px solid var(--line); background:#000; }
+.mb .row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.mb .row button { flex:1; border-radius:10px; padding:10px; font:600 13px Inter, sans-serif; cursor:pointer; border:1px solid var(--line); background:#fff; }
+.mb .row .pri { background:var(--navy); color:#fff; border-color:var(--navy); }
+.chk { display:flex; align-items:center; gap:8px; font-size:13px; margin-top:10px; }
+.toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:10px 18px; border-radius:20px; font-size:13px; opacity:0; transition:.25s; pointer-events:none; z-index:60; }
+.toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<header><div class="hi">
+  <div><div class="t">💬 Perguntas da caixinha</div><div class="s" id="who"></div></div>
+  <div style="display:flex;gap:8px"><a href="./">← Agenda</a><a href="caixinha.html" target="_blank">Ver caixinha</a><button id="out">Sair</button></div>
+</div></header>
+
+<main>
+  <div class="tabs" id="tabs">
+    <button data-s="nova" class="on">Novas <span id="cNova"></span></button>
+    <button data-s="respondida">Respondidas <span id="cResp"></span></button>
+    <button data-s="descartada">Descartadas <span id="cDesc"></span></button>
+  </div>
+  <div id="list"><div class="empty">Carregando…</div></div>
+</main>
+
+<div class="modal" id="modal"><div class="mb">
+  <div>
+    <h3 style="font-family:Poppins,sans-serif;color:#0B1A30">Responder no Story</h3>
+    <label>Pergunta (pode ajustar o texto para torná-la geral)</label>
+    <textarea id="mQ" maxlength="300"></textarea>
+    <label>Título da caixa</label>
+    <input id="mH" maxlength="40" value="Dúvida da caixinha">
+    <label>Sua resposta</label>
+    <textarea id="mA" style="min-height:170px" maxlength="700" placeholder="Escreva a resposta. Use *asteriscos* para destacar em amarelo."></textarea>
+    <div class="help">Dica: <b>*texto*</b> fica destacado em amarelo. Linha em branco separa parágrafos. Responda de forma geral — sem orientação individual.</div>
+    <div class="chk" id="atRow" style="display:none"><input type="checkbox" id="mAt"><span>Mostrar o @ de quem perguntou (<span id="mAtName"></span>) — a pessoa autorizou</span></div>
+    <div class="row">
+      <button id="mCancel">Cancelar</button>
+      <button id="mShare">Compartilhar</button>
+      <button class="pri" id="mSave">Baixar imagem</button>
+    </div>
+  </div>
+  <div><canvas id="cv" width="1080" height="1920"></canvas></div>
+</div></div>
+
+<div class="auth" id="auth"><div class="c">
+  <h1>Painel de perguntas</h1>
+  <p>Acesso restrito ao Dr. Vinicius Bravo.</p>
+  <button id="in">Entrar com Google</button>
+  <div class="err" id="err"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyB9CUoX3e9B1RxNwQKQeSntSzXrhTQ854Y",
+  authDomain: "agenda-cirurgica-e9644.firebaseapp.com",
+  projectId: "agenda-cirurgica-e9644",
+  storageBucket: "agenda-cirurgica-e9644.firebasestorage.app",
+  messagingSenderId: "234286196471",
+  appId: "1:234286196471:web:8ca82b6be9583cc18d15f2"
+});
+const db = getFirestore(app), auth = getAuth(app);
+const OWNER = 'santosviniciusb45@gmail.com';
+let all = [], tab = 'nova', unsub = null, cur = null;
+
+const $ = id => document.getElementById(id);
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2200); }
+function esc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmt(ts) { if (!ts) return 'agora'; const d = ts.toDate(); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); }
+
+const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+$('in').onclick = async () => { $('err').textContent = ''; try { await signInWithPopup(auth, provider); } catch (e) {
+  if (e.code === 'auth/popup-blocked') { try { await signInWithRedirect(auth, provider); } catch (e2) {} }
+  else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') $('err').textContent = 'Não foi possível entrar (' + e.code + ').'; } };
+getRedirectResult(auth).catch(() => {});
+$('out').onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  if (unsub) { unsub(); unsub = null; }
+  if (!user) { $('auth').classList.remove('hidden'); return; }
+  if ((user.email || '').toLowerCase() !== OWNER) { $('auth').classList.remove('hidden'); $('err').textContent = 'Este e-mail não tem acesso ao painel.'; signOut(auth); return; }
+  $('auth').classList.add('hidden'); $('who').textContent = user.email;
+  unsub = onSnapshot(query(collection(db, 'perguntas'), orderBy('criadoEm', 'desc')), snap => {
+    all = snap.docs.map(d => ({ id: d.id, ...d.data() })); render();
+  }, err => { $('list').innerHTML = '<div class="empty">Erro ao carregar: ' + esc(err.code) + '</div>'; });
+});
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  tab = b.dataset.s; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); render(); });
+
+function render() {
+  const n = s => all.filter(x => (x.status || 'nova') === s).length;
+  $('cNova').textContent = n('nova') ? '(' + n('nova') + ')' : ''; $('cResp').textContent = n('respondida') ? '(' + n('respondida') + ')' : ''; $('cDesc').textContent = n('descartada') ? '(' + n('descartada') + ')' : '';
+  document.title = (n('nova') ? '(' + n('nova') + ') ' : '') + 'Painel de perguntas';
+  const items = all.filter(x => (x.status || 'nova') === tab);
+  if (!items.length) { $('list').innerHTML = '<div class="empty">' + (tab === 'nova' ? 'Nenhuma pergunta nova. 🎉' : 'Nada por aqui.') + '</div>'; return; }
+  $('list').innerHTML = '';
+  items.forEach(p => {
+    const el = document.createElement('div'); el.className = 'q' + ((p.status || 'nova') === 'nova' ? ' nova' : '');
+    el.innerHTML = `<div class="meta"><span>${fmt(p.criadoEm)}</span>${p.arroba ? '<span>· ' + esc(p.arroba) + ' (autorizou mostrar)</span>' : '<span>· anônima</span>'}</div>
+      <div class="txt">${esc(p.texto)}</div>
+      <div class="acts">
+        ${tab !== 'respondida' ? '<button class="pri" data-a="resp">Responder no Story</button>' : '<button class="pri" data-a="resp">Gerar imagem de novo</button>'}
+        ${tab === 'nova' ? '<button data-a="ok">Marcar como respondida</button><button data-a="del">Descartar</button>' : '<button data-a="back">Voltar para novas</button>'}
+      </div>`;
+    el.querySelector('[data-a="resp"]').onclick = () => openModal(p);
+    const set = s => updateDoc(doc(db, 'perguntas', p.id), { status: s }).catch(() => toast('Erro ao salvar'));
+    el.querySelector('[data-a="ok"]')?.addEventListener('click', () => set('respondida'));
+    el.querySelector('[data-a="del"]')?.addEventListener('click', () => set('descartada'));
+    el.querySelector('[data-a="back"]')?.addEventListener('click', () => set('nova'));
+    $('list').appendChild(el);
+  });
+}
+
+// ── Imagem do Story ───────────────────────────────────────────────────────────
+const logo = new Image(); logo.src = 'logo.png';
+function openModal(p) {
+  cur = p; $('mQ').value = p.texto || ''; $('mA').value = p.resposta || '';
+  $('atRow').style.display = p.arroba ? 'flex' : 'none'; $('mAt').checked = false; $('mAtName').textContent = p.arroba || '';
+  $('modal').classList.add('on'); draw();
+}
+['mQ','mH','mA','mAt'].forEach(id => $(id).addEventListener('input', draw));
+$('mAt').addEventListener('change', draw);
+$('mCancel').onclick = () => $('modal').classList.remove('on');
+
+function wrap(ctx, text, maxW) {
+  const words = text.split(/\s+/).filter(Boolean), lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line); return lines;
+}
+function rich(ctx, text, maxW) { // tokens com destaque *...*
+  const toks = []; let hl = false;
+  text.split(/(\*)/).forEach(part => { if (part === '*') { hl = !hl; return; } part.split(/(\s+)/).forEach(w => { if (w) toks.push({ w, hl }); }); });
+  const lines = []; let line = [], width = 0;
+  for (const t of toks) {
+    if (/^\s+$/.test(t.w)) { if (line.length) { line.push(t); width += ctx.measureText(' ').width; } continue; }
+    const tw = ctx.measureText(t.w).width;
+    if (width + tw > maxW && line.length) { while (line.length && /^\s+$/.test(line[line.length-1].w)) line.pop(); lines.push(line); line = []; width = 0; }
+    line.push(t); width += tw;
+  }
+  if (line.length) lines.push(line); return lines;
+}
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+async function draw() {
+  await document.fonts.load('700 56px Poppins'); await document.fonts.load('500 44px Inter'); await document.fonts.load('600 34px Inter');
+  const c = $('cv'), ctx = c.getContext('2d'), W = 1080, H = 1920;
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#13284A'); g.addColorStop(1, '#0B1A30');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // cartão da pergunta
+  const cw = 900, x0 = (W - cw) / 2, y0 = 250, head = 110;
+  ctx.font = '700 54px Poppins'; const ql = wrap(ctx, $('mQ').value.trim() || 'Sua pergunta aparece aqui', cw - 120).slice(0, 6);
+  const body = 40 + ql.length * 70 + 40;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
+  rr(ctx, x0, y0, cw, head + body, 44); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+  ctx.save(); rr(ctx, x0, y0, cw, head + body, 44); ctx.clip(); ctx.fillStyle = '#0B1A30'; ctx.fillRect(x0, y0, cw, head); ctx.restore();
+  ctx.fillStyle = '#fff'; ctx.font = '600 36px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText($('mH').value || 'Dúvida da caixinha', W / 2, y0 + head - 36);
+  ctx.fillStyle = '#111'; ctx.font = '700 54px Poppins';
+  ql.forEach((l, i) => ctx.fillText(l, W / 2, y0 + head + 40 + 35 + i * 70));
+  // logo
+  const cs = 112; ctx.beginPath(); ctx.arc(W / 2, y0, cs / 2, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, W / 2 - 46, y0 - 46, 92, 92);
+  let y = y0 + head + body + 40;
+  if ($('mAt').checked && cur && cur.arroba) { ctx.font = '500 34px Inter'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(cur.arroba, W / 2, y + 10); y += 60; }
+  // resposta
+  y += 50; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const ax = 100, aw = W - 200; let size = 46;
+  const paras = ($('mA').value.trim() || 'Sua resposta aparece aqui. Use *asteriscos* para destacar.').split(/\n\s*\n/);
+  let layout;
+  for (; size >= 32; size -= 2) {
+    ctx.font = `500 ${size}px Inter`; layout = paras.map(p => rich(ctx, p.replace(/\n/g, ' '), aw));
+    const total = layout.reduce((s, ls) => s + ls.length * size * 1.42, 0) + (layout.length - 1) * size * 0.8;
+    if (y + total < H - 300) break;
+  }
+  ctx.font = `500 ${size}px Inter`;
+  layout.forEach(ls => { ls.forEach(line => { let x = ax; line.forEach(t => {
+      if (/^\s+$/.test(t.w)) { x += ctx.measureText(' ').width; return; }
+      ctx.font = (t.hl ? '700 ' : '500 ') + size + 'px Inter'; ctx.fillStyle = t.hl ? '#E3A33B' : '#FFFFFF'; ctx.fillText(t.w, x, y + size); x += ctx.measureText(t.w).width; });
+      y += size * 1.42; }); y += size * 0.8; });
+  // rodapé (acima da barra de resposta do Instagram)
+  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '600 30px Inter';
+  ctx.fillText('Dr. Vinicius Bravo · Cirurgia do Aparelho Digestivo', W / 2, H - 250);
+  ctx.font = '500 27px Inter'; ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.fillText('CRM/SE 3017 · RQE 1859 / 3599 · Conteúdo educativo', W / 2, H - 205);
+}
+logo.onload = () => { if ($('modal').classList.contains('on')) draw(); };
+
+function blob() { return new Promise(r => $('cv').toBlob(r, 'image/png')); }
+async function afterExport() {
+  if (cur) { await updateDoc(doc(db, 'perguntas', cur.id), { status: 'respondida', resposta: $('mA').value }).catch(() => {}); }
+  $('modal').classList.remove('on'); toast('✓ Imagem pronta — pergunta marcada como respondida');
+}
+$('mSave').onclick = async () => { await draw(); const b = await blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'story-caixinha.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); afterExport(); };
+$('mShare').onclick = async () => { await draw(); const b = await blob(); const f = new File([b], 'story-caixinha.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); afterExport(); } catch (e) {} } else toast('Compartilhar não disponível aqui — use "Baixar imagem"'); };
+</script>
+</body>
+</html>

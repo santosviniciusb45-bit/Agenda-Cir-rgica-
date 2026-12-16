@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pergunte ao Dr. Vinicius Bravo</title>
+<meta name="description" content="Caixa de dúvidas sobre cirurgia do aparelho digestivo, vesícula, hérnias, cirurgia bariátrica e metabólica. Dr. Vinicius Bravo, Aracaju/SE.">
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --navy:#0B1A30; --navy2:#13284A; --accent:#E3A33B; --text:#1A1A1A; --muted:#6B7280; --line:#E5E7EB; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:Inter, system-ui, sans-serif; background:var(--navy); color:#fff; min-height:100vh; display:flex; justify-content:center; padding:28px 18px 40px; }
+.wrap { width:100%; max-width:520px; }
+.brand { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+.brand img { width:52px; height:52px; border-radius:50%; background:#fff; padding:6px; }
+.brand .n { font-family:Poppins, sans-serif; font-weight:700; font-size:16px; }
+.brand .s { font-size:12px; color:rgba(255,255,255,.65); margin-top:2px; }
+h1 { font-family:Poppins, sans-serif; font-weight:700; font-size:34px; line-height:1.1; letter-spacing:-.5px; }
+.sub { color:rgba(255,255,255,.75); font-size:15px; margin:8px 0 22px; line-height:1.45; }
+.card { background:#fff; color:var(--text); border-radius:22px; overflow:hidden; }
+textarea { width:100%; min-height:190px; border:none; outline:none; resize:vertical; padding:18px 18px 10px; font:16px/1.5 Inter, sans-serif; color:var(--text); }
+.bar { border-top:1px solid var(--line); padding:10px 18px; display:flex; justify-content:flex-end; font-size:13px; color:var(--muted); }
+.bar.over { color:#B42318; }
+.row { display:flex; align-items:center; justify-content:space-between; margin:18px 2px 8px; font-size:15px; }
+.switch { position:relative; width:52px; height:30px; flex-shrink:0; }
+.switch input { opacity:0; width:0; height:0; }
+.slider { position:absolute; inset:0; background:rgba(255,255,255,.25); border-radius:30px; cursor:pointer; transition:.2s; }
+.slider:before { content:""; position:absolute; width:24px; height:24px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+.switch input:checked + .slider { background:var(--accent); }
+.switch input:checked + .slider:before { transform:translateX(22px); }
+.arroba { display:none; margin:6px 0 4px; }
+.arroba input { width:100%; border:none; border-radius:12px; padding:12px 14px; font:15px Inter, sans-serif; }
+.note { font-size:12.5px; line-height:1.5; color:rgba(255,255,255,.7); background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:12px 14px; margin:14px 0 16px; }
+button.send { width:100%; border:none; border-radius:16px; padding:16px; font:600 17px Poppins, sans-serif; background:var(--accent); color:var(--navy); cursor:pointer; }
+button.send:disabled { opacity:.55; cursor:default; }
+.msg { margin-top:14px; font-size:14px; text-align:center; min-height:20px; }
+.ok { display:none; text-align:center; padding:30px 10px; }
+.ok h2 { font-family:Poppins, sans-serif; font-size:24px; margin-bottom:10px; }
+.ok p { color:rgba(255,255,255,.8); font-size:15px; line-height:1.5; margin-bottom:10px; }
+.ok a { color:var(--accent); }
+.again { margin-top:12px; background:none; border:1px solid rgba(255,255,255,.35); color:#fff; border-radius:12px; padding:10px 16px; font:500 14px Inter, sans-serif; cursor:pointer; }
+footer { margin-top:28px; font-size:11.5px; color:rgba(255,255,255,.5); text-align:center; line-height:1.6; }
+.hp { position:absolute; left:-9999px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <img src="logo.png" alt="">
+    <div><div class="n">Dr. Vinicius Bravo</div><div class="s">Cirurgia do Aparelho Digestivo · Bariátrica e Metabólica</div></div>
+  </div>
+
+  <div id="formArea">
+    <h1>Pergunte o que quiser!</h1>
+    <p class="sub">Caixa de dúvidas sobre vesícula, hérnias, refluxo, cirurgia bariátrica e metabólica. Algumas perguntas são respondidas nos Stories do <b>@drviniciusbravo</b>.</p>
+
+    <div class="card">
+      <textarea id="q" maxlength="300" placeholder="Escreva sua pergunta…"></textarea>
+      <div class="bar" id="cnt">0 / 300</div>
+    </div>
+    <input class="hp" id="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <div class="row"><span>Mostrar meu @ do Instagram</span>
+      <label class="switch"><input type="checkbox" id="showAt"><span class="slider"></span></label></div>
+    <div class="arroba" id="atBox"><input id="at" maxlength="40" placeholder="@seuusuario"></div>
+
+    <div class="note">Sua pergunta pode ser respondida publicamente nos Stories, <b>sem identificação</b> (a menos que você ative o @ acima). Não envie nome completo, telefone, exames ou outros dados pessoais. Por aqui não é feita orientação individual nem consulta. Em caso de dor forte, febre ou urgência, procure um pronto-socorro.</div>
+
+    <button class="send" id="send" disabled>Enviar pergunta</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="ok" id="okArea">
+    <h2>Pergunta enviada! ✅</h2>
+    <p>Obrigado. As dúvidas mais frequentes são respondidas nos Stories do <b>@drviniciusbravo</b>.</p>
+    <p>Para agendar uma consulta, fale com a equipe pelo WhatsApp: <a href="https://wa.me/5579988732163">(79) 98873-2163</a>.</p>
+    <button class="again" id="again">Enviar outra pergunta</button>
+  </div>
+
+  <footer>Dr. Vinicius Bravo · CRM/SE 3017 · RQE 1859 / 3599<br>Conteúdo educativo — não substitui a consulta médica.</footer>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyB9CUoX3e9B1RxNwQKQeSntSzXrhTQ854Y",
+  authDomain: "agenda-cirurgica-e9644.firebaseapp.com",
+  projectId: "agenda-cirurgica-e9644",
+  storageBucket: "agenda-cirurgica-e9644.firebasestorage.app",
+  messagingSenderId: "234286196471",
+  appId: "1:234286196471:web:8ca82b6be9583cc18d15f2"
+});
+const db = getFirestore(app);
+const NOTIFY_URL = "https://script.google.com/macros/s/AKfycbz2bBAulWdcs7rAA1hl9ZRW4ZpXwu1WFYeD5seDbLurvs8QDLLulEYv8vWuDLyqWcA7/exec";
+
+const q = document.getElementById('q'), cnt = document.getElementById('cnt'), send = document.getElementById('send');
+const showAt = document.getElementById('showAt'), at = document.getElementById('at'), msg = document.getElementById('msg');
+function upd() { const n = q.value.trim().length; cnt.textContent = q.value.length + ' / 300'; send.disabled = n < 5; }
+q.addEventListener('input', upd);
+showAt.addEventListener('change', () => { document.getElementById('atBox').style.display = showAt.checked ? 'block' : 'none'; });
+
+send.addEventListener('click', async () => {
+  if (document.getElementById('site').value) return; // robô
+  const last = Number(localStorage.getItem('cx_last') || 0);
+  if (Date.now() - last < 60000) { msg.textContent = 'Aguarde um minuto para enviar outra pergunta.'; return; }
+  const texto = q.value.trim().slice(0, 300);
+  let arroba = showAt.checked ? at.value.trim().replace(/^@?/, '@').slice(0, 40) : '';
+  if (arroba === '@') arroba = '';
+  send.disabled = true; msg.textContent = 'Enviando…';
+  try {
+    await addDoc(collection(db, 'perguntas'), { texto, arroba, status: 'nova', criadoEm: serverTimestamp() });
+    try { localStorage.setItem('cx_last', String(Date.now())); } catch (e) {}
+    if (NOTIFY_URL.startsWith('https://')) {
+      fetch(NOTIFY_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ texto, arroba }) }).catch(() => {});
+    }
+    document.getElementById('formArea').style.display = 'none';
+    document.getElementById('okArea').style.display = 'block';
+  } catch (e) {
+    console.error(e); msg.textContent = 'Não foi possível enviar agora. Tente novamente em instantes.'; send.disabled = false;
+  }
+});
+document.getElementById('again').addEventListener('click', () => {
+  q.value = ''; at.value = ''; showAt.checked = false; document.getElementById('atBox').style.display = 'none'; upd(); msg.textContent = '';
+  document.getElementById('okArea').style.display = 'none'; document.getElementById('formArea').style.display = 'block';
+});
+</script>
+</body>
+</html>
