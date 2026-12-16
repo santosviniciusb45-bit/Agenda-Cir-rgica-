@@ -77,6 +77,30 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 16px 0; }
 .char-count { margin-left: auto; font-size: 10px; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--accent); color: #fff; font-family: var(--mono); font-size: 12px; padding: 10px 20px; border-radius: 30px; opacity: 0; pointer-events: none; transition: all 0.25s; z-index: 999; white-space: nowrap; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.auth-overlay { position: fixed; inset: 0; background: var(--bg); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.auth-overlay.hidden { display: none; }
+.auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 28px 24px; max-width: 380px; width: 100%; text-align: center; }
+.auth-card h1 { font-size: 18px; margin-bottom: 6px; color: var(--accent); }
+.auth-card p { font-size: 13px; color: var(--text2); line-height: 1.5; margin-bottom: 16px; }
+.auth-card .hint { font-size: 11.5px; color: var(--text3); margin-top: 14px; margin-bottom: 0; }
+.btn-google { width: 100%; font-family: var(--sans); font-size: 14px; font-weight: 600; color: #fff; background: var(--accent); border: none; border-radius: var(--r-sm); padding: 12px; cursor: pointer; }
+.btn-google:hover { background: var(--accent-mid); }
+.auth-error { color: var(--danger); font-size: 12.5px; margin-top: 12px; }
+.user-bar { max-width: 640px; margin: 8px auto 0; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-size: 11px; font-family: var(--mono); color: var(--text3); flex-wrap: wrap; }
+.user-bar .role { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 2px 8px; }
+.user-bar button { font-family: var(--mono); font-size: 11px; background: none; border: 1px solid var(--border2); border-radius: var(--r-sm); padding: 3px 8px; cursor: pointer; color: var(--text2); }
+.user-bar .spacer { flex: 1; }
+.access-panel { max-width: 640px; margin: 10px auto 0; padding: 0 16px; }
+.access-panel.hidden { display: none; }
+.access-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; }
+.access-box h2 { font-size: 13px; margin-bottom: 4px; }
+.access-box p { font-size: 12px; color: var(--text2); margin-bottom: 8px; line-height: 1.5; }
+.access-box textarea { width: 100%; min-height: 90px; font-family: var(--mono); font-size: 12px; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 8px; }
+.access-box .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.access-box button { font-family: var(--mono); font-size: 12px; border-radius: var(--r-sm); padding: 6px 12px; cursor: pointer; border: 1px solid var(--border2); background: none; }
+.access-box button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+body.readonly .btn-add, body.readonly .btn-remove, body.readonly #btnClear { display: none; }
+body.readonly .field input { background: var(--surface2); }
 </style>
 </head>
 <body>
@@ -102,12 +126,38 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 16px 0; }
   </div>
 </div>
 
+<div class="user-bar" id="userBar" style="display:none">
+  <span id="userEmail"></span><span class="role" id="userRole"></span>
+  <span class="spacer"></span>
+  <button id="btnAccess" style="display:none">Acessos da equipe</button>
+  <button id="btnSignOut">Sair</button>
+</div>
+<div class="access-panel hidden" id="accessPanel">
+  <div class="access-box">
+    <h2>Acessos da equipe (somente consulta)</h2>
+    <p>Um e-mail Google por linha. Essas pessoas poderão ver a agenda e copiar o texto, mas não editar.</p>
+    <textarea id="accessList" placeholder="colega@gmail.com"></textarea>
+    <div class="row"><button id="btnAccessCancel">Fechar</button><button class="primary" id="btnAccessSave">Salvar acessos</button></div>
+  </div>
+</div>
+
 <main id="main"></main>
+
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card">
+    <h1>Agenda Cirúrgica</h1>
+    <p>Acesso restrito à equipe do Dr. Vinicius Bravo.<br>Entre com sua conta Google autorizada.</p>
+    <button class="btn-google" id="btnSignIn">Entrar com Google</button>
+    <div class="auth-error" id="authError"></div>
+    <p class="hint">Se abriu este link pelo WhatsApp ou Instagram e o login não funcionar, toque em ⋯ e escolha “Abrir no navegador” (Safari ou Chrome).</p>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB9CUoX3e9B1RxNwQKQeSntSzXrhTQ854Y",
@@ -120,6 +170,14 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
+const auth = getAuth(app);
+const OWNER_EMAIL = 'santosviniciusb45@gmail.com';
+let isOwner = false;
+let deferredRemote = null;
+
+function esc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function isEditing() { const a = document.activeElement; return !!(a && a.tagName === 'INPUT' && document.getElementById('main').contains(a)); }
+function applyRemote(remote) { DAYS.forEach(d => { weekData[d] = remote[d] || []; }); render(); }
 
 const DAYS = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 let currentMonday = '';
@@ -185,26 +243,30 @@ function getDocRef(mondayKey) {
 function listenToWeek(mondayKey) {
   if (unsubscribe) unsubscribe();
   setSyncStatus('syncing', 'Carregando...');
+  let first = true;
   unsubscribe = onSnapshot(getDocRef(mondayKey), (snap) => {
-    if (snap.exists()) {
-      isRemoteUpdate = true;
-      const remote = snap.data();
-      DAYS.forEach(d => { weekData[d] = remote[d] || []; });
-      isRemoteUpdate = false;
-      setSyncStatus('synced', 'Sincronizado');
-    } else {
-      DAYS.forEach(d => { weekData[d] = []; });
-      setSyncStatus('synced', 'Semana vazia — pronta para preencher');
-    }
-    render();
+    // Ignora o "eco" das próprias gravações (evita redesenhar a tela enquanto digita)
+    if (snap.metadata.hasPendingWrites) return;
+    const remote = snap.exists() ? snap.data() : {};
+    const same = JSON.stringify(DAYS.map(d => remote[d] || [])) === JSON.stringify(DAYS.map(d => weekData[d] || []));
+    setSyncStatus('synced', snap.exists() ? 'Sincronizado' : (isOwner ? 'Semana vazia — pronta para preencher' : 'Semana vazia'));
+    if (same && !first) return;
+    first = false;
+    if (isEditing()) { deferredRemote = remote; return; }
+    applyRemote(remote);
   }, (err) => {
-    setSyncStatus('error', 'Erro de conexão');
+    if (err.code === 'permission-denied') {
+      setSyncStatus('error', 'Sem permissão de acesso');
+      document.getElementById('main').innerHTML = '<div class="access-box" style="margin-top:12px"><h2>Acesso não autorizado</h2><p>Este e-mail ainda não tem acesso à agenda. Peça ao Dr. Vinicius para incluir o seu e-mail em “Acessos da equipe”.</p></div>';
+    } else {
+      setSyncStatus('error', 'Erro de conexão');
+    }
     console.error(err);
   });
 }
 
 function scheduleSave() {
-  if (isRemoteUpdate) return;
+  if (isRemoteUpdate || !isOwner) return;
   setSyncStatus('syncing', 'Salvando...');
   clearTimeout(saveTimeout);
   saveTimeout = setTimeout(async () => {
@@ -265,15 +327,15 @@ function render() {
       card.innerHTML = `
         <div class="surgery-num">Cirurgia ${i + 1}</div>
         <div class="fields-grid">
-          <div class="field"><label>Horário</label><input data-f="hora" value="${s.hora||''}" placeholder="07:00"></div>
-          <div class="field"><label>Paciente</label><input data-f="paciente" value="${s.paciente||''}" placeholder="Nome completo"></div>
+          <div class="field"><label>Horário</label><input data-f="hora" value="${esc(s.hora)}"${isOwner?'':' disabled'} placeholder="07:00"></div>
+          <div class="field"><label>Paciente</label><input data-f="paciente" value="${esc(s.paciente)}"${isOwner?'':' disabled'} placeholder="Nome completo"></div>
         </div>
         <div class="fields-grid" style="margin-top:8px">
-          <div class="field"><label>Procedimento</label><input data-f="procedimento" value="${s.procedimento||''}" placeholder="Ex: Sleeve gástrico"></div>
-          <div class="field"><label>Hospital / Sala</label><input data-f="local" value="${s.local||''}" placeholder="Ex: Santa Casa – S2"></div>
+          <div class="field"><label>Procedimento</label><input data-f="procedimento" value="${esc(s.procedimento)}"${isOwner?'':' disabled'} placeholder="Ex: Sleeve gástrico"></div>
+          <div class="field"><label>Hospital / Sala</label><input data-f="local" value="${esc(s.local)}"${isOwner?'':' disabled'} placeholder="Ex: Santa Casa – S2"></div>
         </div>
         <div class="fields-grid full" style="margin-top:8px">
-          <div class="field"><label>Equipe escalada</label><input data-f="equipe" value="${s.equipe||''}" placeholder="Ex: Anest. João, Téc. Maria"></div>
+          <div class="field"><label>Equipe escalada</label><input data-f="equipe" value="${esc(s.equipe)}"${isOwner?'':' disabled'} placeholder="Ex: Anest. João, Téc. Maria"></div>
         </div>
         <button class="btn-remove">✕ Remover cirurgia</button>`;
 
@@ -416,6 +478,12 @@ function clearWeek() {
 
 // ── Date change ───────────────────────────────────────────────────────────────
 
+document.getElementById('main').addEventListener('focusout', () => {
+  setTimeout(() => {
+    if (deferredRemote && !isEditing()) { const r = deferredRemote; deferredRemote = null; applyRemote(r); }
+  }, 150);
+});
+
 document.getElementById('weekStart').addEventListener('change', () => {
   const v = document.getElementById('weekStart').value;
   if (!v) return;
@@ -432,7 +500,63 @@ const todayStr = today.getFullYear() + '-' + String(today.getMonth()+1).padStart
 document.getElementById('weekStart').value = todayStr;
 currentMonday = getMondayKey(todayStr);
 DAYS.forEach(d => weekData[d] = []);
-listenToWeek(currentMonday);
+
+// ── Login ─────────────────────────────────────────────────────────────────────
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: 'select_account' });
+document.getElementById('btnSignIn').addEventListener('click', async () => {
+  const errEl = document.getElementById('authError'); errEl.textContent = '';
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
+      try { await signInWithRedirect(auth, provider); } catch (e2) { errEl.textContent = 'Não foi possível entrar. Abra o link no Safari ou Chrome.'; }
+    } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+      errEl.textContent = 'Não foi possível entrar (' + e.code + '). Abra o link no Safari ou Chrome.';
+    }
+  }
+});
+getRedirectResult(auth).catch(() => {});
+document.getElementById('btnSignOut').addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    DAYS.forEach(d => weekData[d] = []);
+    document.getElementById('main').innerHTML = '';
+    document.getElementById('userBar').style.display = 'none';
+    document.getElementById('accessPanel').classList.add('hidden');
+    document.getElementById('authOverlay').classList.remove('hidden');
+    setSyncStatus('', 'Aguardando login');
+    return;
+  }
+  isOwner = (user.email || '').toLowerCase() === OWNER_EMAIL && user.emailVerified;
+  document.body.classList.toggle('readonly', !isOwner);
+  document.getElementById('authOverlay').classList.add('hidden');
+  document.getElementById('userBar').style.display = 'flex';
+  document.getElementById('userEmail').textContent = user.email;
+  document.getElementById('userRole').textContent = isOwner ? 'edição' : 'somente consulta';
+  document.getElementById('btnAccess').style.display = isOwner ? 'inline-block' : 'none';
+  listenToWeek(currentMonday);
+});
+
+// ── Acessos da equipe (somente o dono) ────────────────────────────────────────
+document.getElementById('btnAccess').addEventListener('click', async () => {
+  const panel = document.getElementById('accessPanel');
+  panel.classList.remove('hidden');
+  try {
+    const snap = await getDoc(doc(db, 'config', 'acesso'));
+    document.getElementById('accessList').value = (snap.exists() ? (snap.data().leitores || []) : []).join('\n');
+  } catch (e) { showToast('Erro ao carregar acessos'); }
+});
+document.getElementById('btnAccessCancel').addEventListener('click', () => document.getElementById('accessPanel').classList.add('hidden'));
+document.getElementById('btnAccessSave').addEventListener('click', async () => {
+  const list = document.getElementById('accessList').value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => x.includes('@'));
+  try {
+    await setDoc(doc(db, 'config', 'acesso'), { leitores: [...new Set(list)] });
+    showToast('✓ Acessos salvos');
+    document.getElementById('accessPanel').classList.add('hidden');
+  } catch (e) { showToast('Erro ao salvar acessos'); }
+});
 
 </script>
 </body>
