@@ -42,6 +42,20 @@ button.send:disabled { opacity:.55; cursor:default; }
 .again { margin-top:12px; background:none; border:1px solid rgba(255,255,255,.35); color:#fff; border-radius:12px; padding:10px 16px; font:500 14px Inter, sans-serif; cursor:pointer; }
 footer { margin-top:28px; font-size:11.5px; color:rgba(255,255,255,.5); text-align:center; line-height:1.6; }
 .hp { position:absolute; left:-9999px; }
+.pr { margin-top:34px; }
+.pr h2 { font-family:Poppins, sans-serif; font-size:22px; margin-bottom:6px; }
+.pr .lead { font-size:13.5px; color:rgba(255,255,255,.65); margin-bottom:14px; line-height:1.45; }
+.pr details { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:14px; margin-bottom:10px; overflow:hidden; }
+.pr summary { list-style:none; cursor:pointer; padding:14px 40px 14px 16px; font-weight:600; font-size:15px; line-height:1.4; position:relative; }
+.pr summary::-webkit-details-marker { display:none; }
+.pr summary:after { content:"+"; position:absolute; right:16px; top:12px; font-size:20px; color:var(--accent); }
+.pr details[open] summary:after { content:"–"; }
+.pr .ans { padding:0 16px 16px; font-size:14.5px; line-height:1.6; color:rgba(255,255,255,.88); }
+.pr .ans p { margin-bottom:10px; }
+.pr .ans b { color:var(--accent); }
+.pr .d { font-size:11.5px; color:rgba(255,255,255,.45); margin-top:4px; }
+.pr .more { width:100%; margin-top:4px; background:none; border:1px solid rgba(255,255,255,.3); color:#fff; border-radius:12px; padding:10px; font:500 14px Inter, sans-serif; cursor:pointer; }
+
 </style>
 </head>
 <body>
@@ -73,17 +87,24 @@ footer { margin-top:28px; font-size:11.5px; color:rgba(255,255,255,.5); text-ali
 
   <div class="ok" id="okArea">
     <h2>Pergunta enviada! ✅</h2>
-    <p>Obrigado. As dúvidas mais frequentes são respondidas nos Stories do <b>@drviniciusbravo</b>.</p>
+    <p>Obrigado. As dúvidas mais frequentes são respondidas nos Stories do <b>@drviniciusbravo</b> e também aparecem aqui nesta página, em <b>Perguntas respondidas</b>.</p>
     <p>Para agendar uma consulta, fale com a equipe pelo WhatsApp: <a href="https://wa.me/5579988732163">(79) 98873-2163</a>.</p>
     <button class="again" id="again">Enviar outra pergunta</button>
   </div>
+
+  <section class="pr" id="pr" style="display:none">
+    <h2>Perguntas respondidas</h2>
+    <p class="lead">Respostas do Dr. Vinicius às dúvidas enviadas por aqui. Informação geral e educativa — não substitui a consulta.</p>
+    <div id="prList"></div>
+    <button class="more" id="prMore" style="display:none">Ver mais perguntas</button>
+  </section>
 
   <footer>Dr. Vinicius Bravo · CRM/SE 3017 · RQE 1859 / 3599<br>Conteúdo educativo — não substitui a consulta médica.</footer>
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, serverTimestamp, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyB9CUoX3e9B1RxNwQKQeSntSzXrhTQ854Y",
@@ -126,6 +147,28 @@ document.getElementById('again').addEventListener('click', () => {
   q.value = ''; at.value = ''; showAt.checked = false; document.getElementById('atBox').style.display = 'none'; upd(); msg.textContent = '';
   document.getElementById('okArea').style.display = 'none'; document.getElementById('formArea').style.display = 'block';
 });
+
+// Perguntas respondidas (publicadas pelo Dr. Vinicius)
+const escH = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmtA = t => escH(t).split(/\n\s*\n/).map(par => '<p>' + par.replace(/\*([^*]+)\*/g, '<b>$1</b>').replace(/\n/g, '<br>') + '</p>').join('');
+let pubs = [], shown = 0;
+function drawPubs() {
+  const list = document.getElementById('prList');
+  const next = pubs.slice(shown, shown + 8);
+  next.forEach(x => {
+    const d = document.createElement('details');
+    const dt = x.data && x.data.toDate ? x.data.toDate().toLocaleDateString('pt-BR') : '';
+    d.innerHTML = '<summary>' + escH(x.pergunta) + '</summary><div class="ans">' + fmtA(x.resposta) + (dt ? '<div class="d">Respondida em ' + dt + '</div>' : '') + '</div>';
+    list.appendChild(d);
+  });
+  shown += next.length;
+  document.getElementById('prMore').style.display = shown < pubs.length ? 'block' : 'none';
+}
+document.getElementById('prMore').addEventListener('click', drawPubs);
+getDocs(query(collection(db, 'publicas'), orderBy('data', 'desc'), limit(100))).then(snap => {
+  pubs = snap.docs.map(d => d.data()).filter(x => x.pergunta && x.resposta);
+  if (pubs.length) { document.getElementById('pr').style.display = 'block'; drawPubs(); }
+}).catch(e => console.warn('publicas', e.code));
 </script>
 </body>
 </html>

@@ -50,6 +50,8 @@ main { max-width:760px; margin:0 auto; padding:14px 16px; }
 .chk { display:flex; align-items:center; gap:8px; font-size:13px; margin-top:10px; }
 .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:10px 18px; border-radius:20px; font-size:13px; opacity:0; transition:.25s; pointer-events:none; z-index:60; }
 .toast.on { opacity:1; }
+.ansv { margin-top:8px; padding:10px 12px; background:#F3F4F6; border-radius:10px; font-size:14px; white-space:pre-wrap; color:#374151; }
+.pubb { margin-top:8px; font-size:12px; color:#047857; font-weight:600; }
 </style>
 </head>
 <body>
@@ -78,8 +80,10 @@ main { max-width:760px; margin:0 auto; padding:14px 16px; }
     <textarea id="mA" style="min-height:170px" maxlength="700" placeholder="Escreva a resposta. Use *asteriscos* para destacar em amarelo."></textarea>
     <div class="help">Dica: <b>*texto*</b> fica destacado em amarelo. Linha em branco separa parágrafos. Responda de forma geral — sem orientação individual.</div>
     <div class="chk" id="atRow" style="display:none"><input type="checkbox" id="mAt"><span>Mostrar o @ de quem perguntou (<span id="mAtName"></span>) — a pessoa autorizou</span></div>
+    <div class="chk"><input type="checkbox" id="mPub"><span><b>Publicar também no site</b> (seção "Perguntas respondidas" da caixinha — pergunta como está acima, sem @)</span></div>
     <div class="row">
       <button id="mCancel">Cancelar</button>
+      <button id="mOnly">Salvar só o texto</button>
       <button id="mShare">Compartilhar</button>
       <button class="pri" id="mSave">Baixar imagem</button>
     </div>
@@ -97,7 +101,7 @@ main { max-width:760px; margin:0 auto; padding:14px 16px; }
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const app = initializeApp({
@@ -148,12 +152,21 @@ function render() {
     const el = document.createElement('div'); el.className = 'q' + ((p.status || 'nova') === 'nova' ? ' nova' : '');
     el.innerHTML = `<div class="meta"><span>${fmt(p.criadoEm)}</span>${p.arroba ? '<span>· ' + esc(p.arroba) + ' (autorizou mostrar)</span>' : '<span>· anônima</span>'}</div>
       <div class="txt">${esc(p.texto)}</div>
+      ${p.resposta && tab === 'respondida' ? '<div class="ansv">' + esc(p.resposta) + '</div>' : ''}
+      ${p.publicada ? '<div class="pubb">🌐 Publicada no site</div>' : ''}
       <div class="acts">
         ${tab !== 'respondida' ? '<button class="pri" data-a="resp">Responder no Story</button>' : '<button class="pri" data-a="resp">Gerar imagem de novo</button>'}
         ${tab === 'nova' ? '<button data-a="ok">Marcar como respondida</button><button data-a="del">Descartar</button>' : '<button data-a="back">Voltar para novas</button>'}
+        ${tab === 'respondida' && p.publicada ? '<button data-a="unpub">Tirar do site</button>' : ''}
       </div>`;
     el.querySelector('[data-a="resp"]').onclick = () => openModal(p);
-    const set = s => updateDoc(doc(db, 'perguntas', p.id), { status: s }).catch(() => toast('Erro ao salvar'));
+    const set = async s => { try {
+        if (s !== 'respondida' && p.publicada) { await deleteDoc(doc(db, 'publicas', p.id)); }
+        await updateDoc(doc(db, 'perguntas', p.id), s !== 'respondida' ? { status: s, publicada: false } : { status: s });
+      } catch (e) { toast('Erro ao salvar'); } };
+    el.querySelector('[data-a="unpub"]')?.addEventListener('click', async () => { try {
+        await deleteDoc(doc(db, 'publicas', p.id)); await updateDoc(doc(db, 'perguntas', p.id), { publicada: false }); toast('Retirada do site');
+      } catch (e) { toast('Erro ao salvar'); } });
     el.querySelector('[data-a="ok"]')?.addEventListener('click', () => set('respondida'));
     el.querySelector('[data-a="del"]')?.addEventListener('click', () => set('descartada'));
     el.querySelector('[data-a="back"]')?.addEventListener('click', () => set('nova'));
@@ -164,7 +177,7 @@ function render() {
 // ── Imagem do Story ───────────────────────────────────────────────────────────
 const logo = new Image(); logo.src = 'logo.png';
 function openModal(p) {
-  cur = p; $('mQ').value = p.texto || ''; $('mA').value = p.resposta || '';
+  cur = p; $('mQ').value = p.perguntaEditada || p.texto || ''; $('mA').value = p.resposta || ''; $('mPub').checked = !!p.publicada;
   $('atRow').style.display = p.arroba ? 'flex' : 'none'; $('mAt').checked = false; $('mAtName').textContent = p.arroba || '';
   $('modal').classList.add('on'); draw();
 }
@@ -236,10 +249,23 @@ async function draw() {
 logo.onload = () => { if ($('modal').classList.contains('on')) draw(); };
 
 function blob() { return new Promise(r => $('cv').toBlob(r, 'image/png')); }
-async function afterExport() {
-  if (cur) { await updateDoc(doc(db, 'perguntas', cur.id), { status: 'respondida', resposta: $('mA').value }).catch(() => {}); }
-  $('modal').classList.remove('on'); toast('✓ Imagem pronta — pergunta marcada como respondida');
+async function saveAnswer() {
+  if (!cur) return true;
+  const pergunta = $('mQ').value.trim(), resposta = $('mA').value.trim(), pub = $('mPub').checked;
+  if (pub && (!pergunta || !resposta)) { toast('Para publicar no site, preencha pergunta e resposta'); return false; }
+  try {
+    if (pub) await setDoc(doc(db, 'publicas', cur.id), { pergunta: pergunta.slice(0, 300), resposta: resposta.slice(0, 1500), data: serverTimestamp() });
+    else if (cur.publicada) await deleteDoc(doc(db, 'publicas', cur.id));
+    await updateDoc(doc(db, 'perguntas', cur.id), { status: 'respondida', resposta, perguntaEditada: pergunta, publicada: pub });
+    return true;
+  } catch (e) { console.error(e); toast('Erro ao salvar (' + (e.code || '') + ')'); return false; }
 }
+async function afterExport() {
+  const ok = await saveAnswer();
+  $('modal').classList.remove('on'); if (ok) toast($('mPub').checked ? '✓ Imagem pronta — resposta publicada no site' : '✓ Imagem pronta — pergunta marcada como respondida');
+}
+$('mOnly').onclick = async () => { if (!$('mA').value.trim()) { toast('Escreva a resposta'); return; }
+  if (await saveAnswer()) { $('modal').classList.remove('on'); toast($('mPub').checked ? '✓ Resposta salva e publicada no site' : '✓ Resposta salva'); } };
 $('mSave').onclick = async () => { await draw(); const b = await blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'story-caixinha.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); afterExport(); };
 $('mShare').onclick = async () => { await draw(); const b = await blob(); const f = new File([b], 'story-caixinha.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); afterExport(); } catch (e) {} } else toast('Compartilhar não disponível aqui — use "Baixar imagem"'); };
