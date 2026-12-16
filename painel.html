@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Painel de perguntas — Dr. Vinicius Bravo</title>
+<title>Mensagens — Dr. Vinicius Bravo</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -51,20 +51,21 @@ main { max-width:760px; margin:0 auto; padding:14px 16px; }
 .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:10px 18px; border-radius:20px; font-size:13px; opacity:0; transition:.25s; pointer-events:none; z-index:60; }
 .toast.on { opacity:1; }
 .ansv { margin-top:8px; padding:10px 12px; background:#F3F4F6; border-radius:10px; font-size:14px; white-space:pre-wrap; color:#374151; }
+.ra { width:100%; margin-top:10px; border:1px solid var(--line); border-radius:10px; padding:10px; font:14px/1.45 Inter, sans-serif; min-height:70px; resize:vertical; }
 .pubb { margin-top:8px; font-size:12px; color:#047857; font-weight:600; }
 </style>
 </head>
 <body>
 <header><div class="hi">
-  <div><div class="t">💬 Perguntas da caixinha</div><div class="s" id="who"></div></div>
-  <div style="display:flex;gap:8px"><a href="./">← Agenda</a><a href="caixinha.html" target="_blank">Ver caixinha</a><button id="out">Sair</button></div>
+  <div><div class="t">💬 Mensagens · caixinha de perguntas</div><div class="s" id="who"></div></div>
+  <div style="display:flex;gap:8px"><a href="./">← Agenda</a><a href="caixinha.html" target="_blank">Ver caixinha</a><button id="btnContas" style="display:none">Contas autorizadas</button><button id="out">Sair</button></div>
 </div></header>
 
 <main>
   <div class="tabs" id="tabs">
     <button data-s="nova" class="on">Novas <span id="cNova"></span></button>
     <button data-s="respondida">Respondidas <span id="cResp"></span></button>
-    <button data-s="descartada">Descartadas <span id="cDesc"></span></button>
+    <button data-s="arquivada">Arquivadas <span id="cDesc"></span></button>
   </div>
   <div id="list"><div class="empty">Carregando…</div></div>
 </main>
@@ -73,14 +74,14 @@ main { max-width:760px; margin:0 auto; padding:14px 16px; }
   <div>
     <h3 style="font-family:Poppins,sans-serif;color:#0B1A30">Responder no Story</h3>
     <label>Pergunta (pode ajustar o texto para torná-la geral)</label>
-    <textarea id="mQ" maxlength="300"></textarea>
+    <textarea id="mQ" maxlength="500"></textarea>
     <label>Título da caixa</label>
     <input id="mH" maxlength="40" value="Dúvida da caixinha">
     <label>Sua resposta</label>
     <textarea id="mA" style="min-height:170px" maxlength="700" placeholder="Escreva a resposta. Use *asteriscos* para destacar em amarelo."></textarea>
     <div class="help">Dica: <b>*texto*</b> fica destacado em amarelo. Linha em branco separa parágrafos. Responda de forma geral — sem orientação individual.</div>
     <div class="chk" id="atRow" style="display:none"><input type="checkbox" id="mAt"><span>Mostrar o @ de quem perguntou (<span id="mAtName"></span>) — a pessoa autorizou</span></div>
-    <div class="chk"><input type="checkbox" id="mPub"><span><b>Publicar também no site</b> (seção "Perguntas respondidas" da caixinha — pergunta como está acima, sem @)</span></div>
+    <div class="chk" id="pubRow"><input type="checkbox" id="mPub"><span><b>Publicar também no site</b> (seção "Perguntas respondidas" da caixinha — pergunta como está acima, sem @)</span></div>
     <div class="row">
       <button id="mCancel">Cancelar</button>
       <button id="mOnly">Salvar só o texto</button>
@@ -92,16 +93,25 @@ main { max-width:760px; margin:0 auto; padding:14px 16px; }
 </div></div>
 
 <div class="auth" id="auth"><div class="c">
-  <h1>Painel de perguntas</h1>
-  <p>Acesso restrito ao Dr. Vinicius Bravo.</p>
+  <h1>Mensagens</h1>
+  <p>Acesso restrito ao Dr. Vinicius Bravo e às contas autorizadas.</p>
   <button id="in">Entrar com Google</button>
   <div class="err" id="err"></div>
+</div></div>
+<div class="modal" id="contas"><div class="mb" style="grid-template-columns:1fr;max-width:520px">
+  <div>
+    <h3 style="font-family:Poppins,sans-serif;color:#0B1A30">Contas autorizadas em Mensagens</h3>
+    <div class="help" style="margin-top:6px">Um e-mail Google por linha (ex.: a conta do Muse). Essas contas podem <b>ler, responder, marcar como respondida e arquivar</b> as perguntas. Não podem publicar no site, apagar perguntas nem alterar esta lista. Esta lista é separada dos colegas da agenda.</div>
+    <label>E-mails</label>
+    <textarea id="cList" placeholder="assistente@gmail.com"></textarea>
+    <div class="row"><button id="cCancel">Cancelar</button><button class="pri" id="cSave">Salvar</button></div>
+  </div>
 </div></div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, deleteDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const app = initializeApp({
@@ -114,7 +124,8 @@ const app = initializeApp({
 });
 const db = getFirestore(app), auth = getAuth(app);
 const OWNER = 'santosviniciusb45@gmail.com';
-let all = [], tab = 'nova', unsub = null, cur = null;
+let all = [], tab = 'nova', unsub = null, cur = null, owner = false;
+const st = x => (x.status === 'descartada' ? 'arquivada' : (x.status || 'nova'));
 
 const $ = id => document.getElementById(id);
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2200); }
@@ -131,44 +142,56 @@ $('out').onclick = () => signOut(auth);
 onAuthStateChanged(auth, user => {
   if (unsub) { unsub(); unsub = null; }
   if (!user) { $('auth').classList.remove('hidden'); return; }
-  if ((user.email || '').toLowerCase() !== OWNER) { $('auth').classList.remove('hidden'); $('err').textContent = 'Este e-mail não tem acesso ao painel.'; signOut(auth); return; }
-  $('auth').classList.add('hidden'); $('who').textContent = user.email;
+  owner = (user.email || '').toLowerCase() === OWNER && user.emailVerified;
+  $('auth').classList.add('hidden'); $('who').textContent = user.email + (owner ? '' : ' · conta autorizada');
+  $('btnContas').style.display = owner ? '' : 'none'; $('pubRow').style.display = owner ? 'flex' : 'none';
   unsub = onSnapshot(query(collection(db, 'perguntas'), orderBy('criadoEm', 'desc')), snap => {
     all = snap.docs.map(d => ({ id: d.id, ...d.data() })); render();
-  }, err => { $('list').innerHTML = '<div class="empty">Erro ao carregar: ' + esc(err.code) + '</div>'; });
+  }, err => {
+    if (err.code === 'permission-denied') { $('auth').classList.remove('hidden'); $('err').textContent = 'Este e-mail não tem acesso às Mensagens.'; signOut(auth); return; }
+    $('list').innerHTML = '<div class="empty">Erro ao carregar: ' + esc(err.code) + '</div>'; });
 });
 
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   tab = b.dataset.s; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); render(); });
 
 function render() {
-  const n = s => all.filter(x => (x.status || 'nova') === s).length;
-  $('cNova').textContent = n('nova') ? '(' + n('nova') + ')' : ''; $('cResp').textContent = n('respondida') ? '(' + n('respondida') + ')' : ''; $('cDesc').textContent = n('descartada') ? '(' + n('descartada') + ')' : '';
-  document.title = (n('nova') ? '(' + n('nova') + ') ' : '') + 'Painel de perguntas';
-  const items = all.filter(x => (x.status || 'nova') === tab);
+  const n = s => all.filter(x => st(x) === s).length;
+  $('cNova').textContent = n('nova') ? '(' + n('nova') + ')' : ''; $('cResp').textContent = n('respondida') ? '(' + n('respondida') + ')' : ''; $('cDesc').textContent = n('arquivada') ? '(' + n('arquivada') + ')' : '';
+  document.title = (n('nova') ? '(' + n('nova') + ') ' : '') + 'Mensagens';
+  const items = all.filter(x => st(x) === tab);
   if (!items.length) { $('list').innerHTML = '<div class="empty">' + (tab === 'nova' ? 'Nenhuma pergunta nova. 🎉' : 'Nada por aqui.') + '</div>'; return; }
   $('list').innerHTML = '';
   items.forEach(p => {
-    const el = document.createElement('div'); el.className = 'q' + ((p.status || 'nova') === 'nova' ? ' nova' : '');
-    el.innerHTML = `<div class="meta"><span>${fmt(p.criadoEm)}</span>${p.arroba ? '<span>· ' + esc(p.arroba) + ' (autorizou mostrar)</span>' : '<span>· anônima</span>'}</div>
+    const el = document.createElement('div'); el.className = 'q' + (st(p) === 'nova' ? ' nova' : '');
+    el.innerHTML = `<div class="meta"><span>Recebida ${fmt(p.criadoEm)}</span><span>· anônima</span>${p.respondidaEm ? '<span>· respondida ' + fmt(p.respondidaEm) + '</span>' : ''}</div>
       <div class="txt">${esc(p.texto)}</div>
-      ${p.resposta && tab === 'respondida' ? '<div class="ansv">' + esc(p.resposta) + '</div>' : ''}
+      ${tab !== 'arquivada' ? '<textarea class="ra" maxlength="1500" placeholder="Registrar resposta…">' + esc(p.resposta || '') + '</textarea>' : (p.resposta ? '<div class="ansv">' + esc(p.resposta) + '</div>' : '')}
       ${p.publicada ? '<div class="pubb">🌐 Publicada no site</div>' : ''}
       <div class="acts">
         ${tab !== 'respondida' ? '<button class="pri" data-a="resp">Responder no Story</button>' : '<button class="pri" data-a="resp">Gerar imagem de novo</button>'}
-        ${tab === 'nova' ? '<button data-a="ok">Marcar como respondida</button><button data-a="del">Descartar</button>' : '<button data-a="back">Voltar para novas</button>'}
-        ${tab === 'respondida' && p.publicada ? '<button data-a="unpub">Tirar do site</button>' : ''}
+        ${tab !== 'arquivada' ? '<button data-a="sv">Salvar resposta</button>' : ''}
+        ${tab === 'nova' ? '<button data-a="ok">Marcar como respondida</button>' : '<button data-a="back">Voltar para novas</button>'}
+        ${tab !== 'arquivada' ? '<button data-a="del">Arquivar</button>' : ''}
+        ${owner && tab === 'respondida' && p.publicada ? '<button data-a="unpub">Tirar do site</button>' : ''}
       </div>`;
     el.querySelector('[data-a="resp"]').onclick = () => openModal(p);
     const set = async s => { try {
-        if (s !== 'respondida' && p.publicada) { await deleteDoc(doc(db, 'publicas', p.id)); }
-        await updateDoc(doc(db, 'perguntas', p.id), s !== 'respondida' ? { status: s, publicada: false } : { status: s });
-      } catch (e) { toast('Erro ao salvar'); } };
+        const upd = { status: s };
+        if (s === 'respondida') upd.respondidaEm = serverTimestamp();
+        if (owner && s !== 'respondida' && p.publicada) { await deleteDoc(doc(db, 'publicas', p.id)); upd.publicada = false; }
+        await updateDoc(doc(db, 'perguntas', p.id), upd);
+      } catch (e) { console.error(e); toast('Erro ao salvar'); } };
+    el.querySelector('[data-a="sv"]')?.addEventListener('click', async () => {
+      const r = el.querySelector('.ra').value.trim(); if (!r) { toast('Escreva a resposta'); return; }
+      try { await updateDoc(doc(db, 'perguntas', p.id), { resposta: r, status: 'respondida', respondidaEm: serverTimestamp() }); toast('✓ Resposta registrada');
+        if (owner && p.publicada) await setDoc(doc(db, 'publicas', p.id), { pergunta: (p.perguntaEditada || p.texto || '').slice(0, 500), resposta: r.slice(0, 1500), data: serverTimestamp() });
+      } catch (e) { console.error(e); toast('Erro ao salvar'); } });
     el.querySelector('[data-a="unpub"]')?.addEventListener('click', async () => { try {
         await deleteDoc(doc(db, 'publicas', p.id)); await updateDoc(doc(db, 'perguntas', p.id), { publicada: false }); toast('Retirada do site');
       } catch (e) { toast('Erro ao salvar'); } });
     el.querySelector('[data-a="ok"]')?.addEventListener('click', () => set('respondida'));
-    el.querySelector('[data-a="del"]')?.addEventListener('click', () => set('descartada'));
+    el.querySelector('[data-a="del"]')?.addEventListener('click', () => set('arquivada'));
     el.querySelector('[data-a="back"]')?.addEventListener('click', () => set('nova'));
     $('list').appendChild(el);
   });
@@ -178,7 +201,7 @@ function render() {
 const logo = new Image(); logo.src = 'logo.png';
 function openModal(p) {
   cur = p; $('mQ').value = p.perguntaEditada || p.texto || ''; $('mA').value = p.resposta || ''; $('mPub').checked = !!p.publicada;
-  $('atRow').style.display = p.arroba ? 'flex' : 'none'; $('mAt').checked = false; $('mAtName').textContent = p.arroba || '';
+  $('atRow').style.display = 'none'; $('mAt').checked = false; $('mAtName').textContent = '';
   $('modal').classList.add('on'); draw();
 }
 ['mQ','mH','mA','mAt'].forEach(id => $(id).addEventListener('input', draw));
@@ -211,15 +234,17 @@ async function draw() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // cartão da pergunta
   const cw = 900, x0 = (W - cw) / 2, y0 = 250, head = 110;
-  ctx.font = '700 54px Poppins'; const ql = wrap(ctx, $('mQ').value.trim() || 'Sua pergunta aparece aqui', cw - 120).slice(0, 6);
-  const body = 40 + ql.length * 70 + 40;
+  let qs = 54, ql; const qt = $('mQ').value.trim() || 'Sua pergunta aparece aqui';
+  for (; qs >= 34; qs -= 2) { ctx.font = '700 ' + qs + 'px Poppins'; ql = wrap(ctx, qt, cw - 120); if (ql.length * qs * 1.3 <= 560) break; }
+  ql = ql.slice(0, 10); const qlh = Math.round(qs * 1.3);
+  const body = 40 + ql.length * qlh + 40;
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
   rr(ctx, x0, y0, cw, head + body, 44); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
   ctx.save(); rr(ctx, x0, y0, cw, head + body, 44); ctx.clip(); ctx.fillStyle = '#0B1A30'; ctx.fillRect(x0, y0, cw, head); ctx.restore();
   ctx.fillStyle = '#fff'; ctx.font = '600 36px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText($('mH').value || 'Dúvida da caixinha', W / 2, y0 + head - 36);
-  ctx.fillStyle = '#111'; ctx.font = '700 54px Poppins';
-  ql.forEach((l, i) => ctx.fillText(l, W / 2, y0 + head + 40 + 35 + i * 70));
+  ctx.fillStyle = '#111'; ctx.font = '700 ' + qs + 'px Poppins';
+  ql.forEach((l, i) => ctx.fillText(l, W / 2, y0 + head + 40 + qlh / 2 + i * qlh));
   // logo
   const cs = 112; ctx.beginPath(); ctx.arc(W / 2, y0, cs / 2, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
   if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, W / 2 - 46, y0 - 46, 92, 92);
@@ -251,21 +276,29 @@ logo.onload = () => { if ($('modal').classList.contains('on')) draw(); };
 function blob() { return new Promise(r => $('cv').toBlob(r, 'image/png')); }
 async function saveAnswer() {
   if (!cur) return true;
-  const pergunta = $('mQ').value.trim(), resposta = $('mA').value.trim(), pub = $('mPub').checked;
+  const pergunta = $('mQ').value.trim(), resposta = $('mA').value.trim(), pub = owner && $('mPub').checked;
   if (pub && (!pergunta || !resposta)) { toast('Para publicar no site, preencha pergunta e resposta'); return false; }
   try {
-    if (pub) await setDoc(doc(db, 'publicas', cur.id), { pergunta: pergunta.slice(0, 300), resposta: resposta.slice(0, 1500), data: serverTimestamp() });
+    if (!owner) { await updateDoc(doc(db, 'perguntas', cur.id), { status: 'respondida', resposta, respondidaEm: serverTimestamp() }); return true; }
+    if (pub) await setDoc(doc(db, 'publicas', cur.id), { pergunta: pergunta.slice(0, 500), resposta: resposta.slice(0, 1500), data: serverTimestamp() });
     else if (cur.publicada) await deleteDoc(doc(db, 'publicas', cur.id));
-    await updateDoc(doc(db, 'perguntas', cur.id), { status: 'respondida', resposta, perguntaEditada: pergunta, publicada: pub });
+    await updateDoc(doc(db, 'perguntas', cur.id), { status: 'respondida', resposta, respondidaEm: serverTimestamp(), perguntaEditada: pergunta, publicada: pub });
     return true;
   } catch (e) { console.error(e); toast('Erro ao salvar (' + (e.code || '') + ')'); return false; }
 }
 async function afterExport() {
   const ok = await saveAnswer();
-  $('modal').classList.remove('on'); if (ok) toast($('mPub').checked ? '✓ Imagem pronta — resposta publicada no site' : '✓ Imagem pronta — pergunta marcada como respondida');
+  $('modal').classList.remove('on'); if (ok) toast(owner && $('mPub').checked ? '✓ Imagem pronta — resposta publicada no site' : '✓ Imagem pronta — pergunta marcada como respondida');
 }
 $('mOnly').onclick = async () => { if (!$('mA').value.trim()) { toast('Escreva a resposta'); return; }
-  if (await saveAnswer()) { $('modal').classList.remove('on'); toast($('mPub').checked ? '✓ Resposta salva e publicada no site' : '✓ Resposta salva'); } };
+  if (await saveAnswer()) { $('modal').classList.remove('on'); toast(owner && $('mPub').checked ? '✓ Resposta salva e publicada no site' : '✓ Resposta salva'); } };
+// Contas autorizadas (somente o dono)
+$('btnContas').onclick = async () => { try { const d = await getDoc(doc(db, 'config', 'mensagens')); $('cList').value = ((d.exists() && d.data().contas) || []).join('\n'); } catch (e) { $('cList').value = ''; } $('contas').classList.add('on'); };
+$('cCancel').onclick = () => $('contas').classList.remove('on');
+$('cSave').onclick = async () => {
+  const contas = [...new Set($('cList').value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x) && x !== OWNER))];
+  try { await setDoc(doc(db, 'config', 'mensagens'), { contas }); $('contas').classList.remove('on'); toast('✓ ' + contas.length + ' conta(s) autorizada(s)'); }
+  catch (e) { toast('Erro ao salvar (' + (e.code || '') + ')'); } };
 $('mSave').onclick = async () => { await draw(); const b = await blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'story-caixinha.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); afterExport(); };
 $('mShare').onclick = async () => { await draw(); const b = await blob(); const f = new File([b], 'story-caixinha.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); afterExport(); } catch (e) {} } else toast('Compartilhar não disponível aqui — use "Baixar imagem"'); };

@@ -129,7 +129,7 @@ body.readonly .field input { background: var(--surface2); }
 <div class="user-bar" id="userBar" style="display:none">
   <span id="userEmail"></span><span class="role" id="userRole"></span>
   <span class="spacer"></span>
-  <a id="btnPerguntas" href="painel.html" style="display:none;font-family:var(--mono);font-size:11px;border:1px solid var(--border2);border-radius:var(--r-sm);padding:3px 8px;color:var(--text2);text-decoration:none">💬 Perguntas</a>
+  <a id="btnPerguntas" href="painel.html" style="display:none;font-family:var(--mono);font-size:11px;border:1px solid var(--border2);border-radius:var(--r-sm);padding:3px 8px;color:var(--text2);text-decoration:none">💬 Mensagens</a>
   <button id="btnAccess" style="display:none">Acessos da equipe</button>
   <button id="btnSignOut">Sair</button>
 </div>
@@ -545,7 +545,7 @@ onAuthStateChanged(auth, (user) => {
   if (isOwner) {
     unsubPerg = onSnapshot(query(collection(db, 'perguntas'), where('status', '==', 'nova')), (snap) => {
       const n = snap.size;
-      bp.textContent = n ? `💬 Perguntas (${n} nova${n > 1 ? 's' : ''})` : '💬 Perguntas';
+      bp.textContent = n ? `💬 Mensagens (${n} nova${n > 1 ? 's' : ''})` : '💬 Mensagens';
       bp.style.background = n ? '#FFF3D6' : 'none'; bp.style.borderColor = n ? '#E3A33B' : '';
     }, () => {});
   }
