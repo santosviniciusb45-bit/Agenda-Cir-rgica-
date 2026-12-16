@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agenda Cirúrgica — Dr. Vinicius Bravo</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -102,6 +103,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 16px 0; }
 body.readonly .btn-add, body.readonly .btn-remove, body.readonly #btnClear { display: none; }
 body.readonly .field input { background: var(--surface2); }
 body.editor #btnClear { display: none; }
+.audit { font-size: 10px; font-family: var(--mono); color: var(--text3); margin: -4px 0 8px; }
 .move-row { display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
 .move-row input { font-family: var(--mono); font-size: 12px; padding: 5px 8px; border: 1px solid var(--border2); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
 .btn-move { font-size: 11px; font-family: var(--mono); color: var(--text2); background: none; border: 1px solid var(--border2); border-radius: var(--r-sm); padding: 5px 9px; cursor: pointer; }
@@ -181,7 +183,10 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 const OWNER_EMAIL = 'santosviniciusb45@gmail.com';
-let isOwner = false, canEdit = false;
+let isOwner = false, canEdit = false, myEmail = '';
+const EDITORES_FIXOS = ['docvinbravo@gmail.com']; // conta do assistente (Muse)
+function stamp(o, campo) { o[campo + 'Por'] = myEmail; o[campo + 'Em'] = new Date().toISOString(); return o; }
+function fmtAudit(iso) { try { const d = new Date(iso); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); } catch (e) { return ''; } }
 let deferredRemote = null;
 let unsubPerg = null;
 
@@ -283,6 +288,7 @@ function scheduleSave() {
     try {
       const payload = {};
       DAYS.forEach(d => { payload[d] = weekData[d]; });
+      payload.atualizadoPor = myEmail; payload.atualizadoEm = new Date().toISOString();
       await setDoc(getDocRef(currentMonday), payload);
       setSyncStatus('synced', 'Salvo e sincronizado ✓');
     } catch(e) {
@@ -336,6 +342,7 @@ function render() {
       card.className = 'surgery-card';
       card.innerHTML = `
         <div class="surgery-num">Cirurgia ${i + 1}</div>
+        ${(s.editadoPor || s.reagendadoPor || s.criadoPor) ? `<div class="audit">${s.reagendadoPor && (!s.editadoEm || s.reagendadoEm > s.editadoEm) ? 'Reagendada por ' + esc(s.reagendadoPor) + ' em ' + fmtAudit(s.reagendadoEm) : s.editadoPor ? 'Última edição: ' + esc(s.editadoPor) + ' em ' + fmtAudit(s.editadoEm) : 'Criada por ' + esc(s.criadoPor) + ' em ' + fmtAudit(s.criadoEm)}</div>` : ''}
         <div class="fields-grid">
           <div class="field"><label>Horário</label><input data-f="hora" value="${esc(s.hora)}"${canEdit?'':' disabled'} placeholder="07:00"></div>
           <div class="field"><label>Paciente</label><input data-f="paciente" value="${esc(s.paciente)}"${canEdit?'':' disabled'} placeholder="Nome completo"></div>
@@ -353,7 +360,7 @@ function render() {
       card.querySelector('.btn-move').addEventListener('click', () => moveSurgery(day, s, card.querySelector('.mv-date').value));
       card.querySelectorAll('input[data-f]').forEach(inp => {
         inp.addEventListener('input', () => {
-          s[inp.dataset.f] = inp.value;
+          s[inp.dataset.f] = inp.value; stamp(s, 'editado');
           scheduleSave();
           updatePreview();
         });
@@ -372,7 +379,7 @@ function render() {
     addBtn.textContent = '+ Adicionar cirurgia';
     addBtn.onclick = () => {
       if (!weekData[day]) weekData[day] = [];
-      weekData[day].push({ id: uid(), hora: '', paciente: '', procedimento: '', local: '', equipe: '' });
+      weekData[day].push(stamp({ id: uid(), hora: '', paciente: '', procedimento: '', local: '', equipe: '' }, 'criado'));
       scheduleSave();
       render();
       const newBody = document.querySelector(`.day-body[data-day="${day}"]`);
@@ -489,7 +496,7 @@ async function moveSurgery(day, s, dateStr) {
   const dow = new Date(y, m - 1, d).getDay();
   if (dow === 0) { showToast('A agenda não tem domingo — escolha outra data'); return; }
   const targetDay = DAYS[dow - 1], key = getMondayKey(dateStr);
-  const item = { ...s };
+  const item = stamp({ ...s, reagendadoDe: day + ' (semana ' + currentMonday + ')' }, 'reagendado');
   try {
     if (key === currentMonday) {
       if (targetDay === day) { showToast('A cirurgia já está nesse dia'); return; }
@@ -502,6 +509,7 @@ async function moveSurgery(day, s, dateStr) {
       const data = snap.exists() ? snap.data() : {};
       const payload = {}; DAYS.forEach(dd => { payload[dd] = data[dd] || []; });
       payload[targetDay] = [...payload[targetDay], item];
+      payload.atualizadoPor = myEmail; payload.atualizadoEm = new Date().toISOString();
       await setDoc(ref, payload);
       weekData[day] = weekData[day].filter(x => x.id !== s.id);
       scheduleSave(); render(); updatePreview();
@@ -574,10 +582,11 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   isOwner = (user.email || '').toLowerCase() === OWNER_EMAIL && user.emailVerified;
-  canEdit = isOwner;
-  if (!isOwner && user.emailVerified) {
+  myEmail = (user.email || '').toLowerCase();
+  canEdit = isOwner || (user.emailVerified && EDITORES_FIXOS.includes(myEmail));
+  if (!canEdit && user.emailVerified) {
     try { const ed = await getDoc(doc(db, 'config', 'editores'));
-      canEdit = ed.exists() && (ed.data().emails || []).includes((user.email || '').toLowerCase()); } catch (e) { canEdit = false; }
+      canEdit = ed.exists() && (ed.data().emails || []).includes(myEmail); } catch (e) { canEdit = false; }
   }
   document.body.classList.toggle('readonly', !canEdit);
   document.body.classList.toggle('editor', canEdit && !isOwner);
